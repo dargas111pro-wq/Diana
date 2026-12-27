@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Для Дианы</title>
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#12030d;color:#ffe9f1;font-family:Nunito,system-ui,sans-serif;overflow-x:hidden}
+canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block}
+#back{z-index:0}#gl{z-index:1;pointer-events:none}#front{z-index:2;pointer-events:none}
+#menu{position:relative;z-index:3;max-width:440px;margin:0 auto;padding:calc(22px + env(safe-area-inset-top)) 16px 36px}
+h1{font:400 40px/1.2 'Marck Script',cursive;text-align:center;color:#ffdbe8;text-shadow:0 0 26px #ff2f78,0 2px 8px #000}
+.cards{display:flex;flex-direction:column;gap:11px;margin-top:36vh}
+.card{display:flex;align-items:center;gap:12px;text-align:left;background:linear-gradient(120deg,#4a0f2ccc,#22061699);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ff9fc455;border-radius:20px;padding:12px;color:inherit;font:400 14px Nunito,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px #0006,inset 0 1px 0 #fff2}
+.card:active{transform:scale(.98)}
+.card em{font-style:normal;font-size:28px;width:44px;text-align:center}
+.card span{flex:1}.card b,.card small{display:block}.card b{font-size:17px;margin-bottom:3px}.card small{color:#ffb6cf}
+.card i{font-style:normal;width:36px;height:36px;border-radius:50%;background:linear-gradient(#ff6b9f,#e81e66);display:grid;place-items:center;box-shadow:0 0 16px #ff3d7f99}
+.sign{font:400 24px 'Marck Script',cursive;text-align:center;color:#ffb6cf;margin-top:22px}
+#player{position:fixed;inset:0;z-index:4;touch-action:none}
+[hidden]{display:none!important}
+#name{position:absolute;top:calc(20px + env(safe-area-inset-top));left:12px;right:12px;font:400 32px 'Marck Script',cursive;text-align:center;color:#ffdbe8;text-shadow:0 0 18px #ff2f78,0 2px 6px #000;pointer-events:none}
+#words{position:absolute;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));text-align:center;font:400 23px/1.3 'Marck Script',cursive;color:#fff3f7;text-shadow:0 0 14px #000,0 0 4px #000;pointer-events:none}
+#words p{opacity:0;animation:show 1s ease forwards;margin-top:4px}
+@keyframes show{from{opacity:0;transform:translateY(12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+#letter{position:absolute;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(90vw,390px);min-height:220px;padding:18px 20px 16px;border-radius:6px;color:#4b1c12;font:400 20px/1.34 'Marck Script',cursive;white-space:pre-line;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,#fbeacb,#e8c999 70%,#b98a55);box-shadow:0 14px 44px #000b,inset 0 0 34px #8a5a2899;animation:show 2s ease}
+.bar{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:10px}
+.bar button{border:0;border-radius:22px;padding:11px 20px;background:linear-gradient(#ff5c95,#e81e66);color:#fff;font:700 15px Nunito,system-ui,sans-serif;box-shadow:0 6px 18px #0008}
+#sound{background:#ffffff26}
+</style>
+</head>
+<body>
+<canvas id="back"></canvas><canvas id="gl"></canvas><canvas id="front"></canvas>
+<main id="menu">
+  <h1>Малышка,<br>это тебе подарок</h1>
+  <div class="cards">
+    <button class="card" data-scene="candle"><em>🕯️</em><span><b>Свеча и письмо</b><small>Прочитай, это тебе</small></span><i>▶</i></button>
+    <button class="card" data-scene="roses"><em>🌹</em><span><b>Розы для Малышки</b><small>Букет, который не завянет</small></span><i>▶</i></button>
+    <button class="card" data-scene="gift"><em>🎁</em><span><b>Коробочка с сердцем</b><small>Нажми и открой</small></span><i>▶</i></button>
+    <button class="card" data-scene="lanterns"><em>🏮</em><span><b>Огоньки желаний</b><small>Каждый горит для тебя</small></span><i>▶</i></button>
+    <button class="card" data-scene="stars"><em>✨</em><span><b>Наше созвездие</b><small>Звёзды знают про нас</small></span><i>▶</i></button>
+    <button class="card" data-scene="heart"><em>❤️</em><span><b>Моё сердце для тебя</b><small>Оно бьётся ради тебя</small></span><i>▶</i></button>
+  </div>
+  <p class="sign">От твоего любимого Маси</p>
+</main>
+<div id="player" hidden>
+  <h2 id="name"></h2>
+  <div id="letter" hidden></div>
+  <div id="words" aria-live="polite"></div>
+  <div class="bar"><button id="close">✕ Закрыть</button><button id="sound" aria-label="Музыка">🔊</button></div>
+</div>
+<script>
+'use strict';
+const TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = v => Math.max(0, Math.min(1, v));
+const smooth = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+const mix = (a, b, k) => a + (b - a) * k;
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+
+// ---------- матрицы ----------
+const mul = (a, b) => {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return o;
+};
+const M = (...list) => list.reduce(mul);
+const T = (x, y, z) => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]);
+const S = (x, y = x, z = x) => new Float32Array([x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1]);
+const RX = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); };
+const RY = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); };
+const RZ = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); };
+
+// ---------- WebGL ----------
+const back = $('back'), front = $('front'), glc = $('gl');
+const bg = back.getContext('2d'), fx = front.getContext('2d');
+const gl = glc.getContext('webgl', {antialias: true, alpha: true});
+const CAM = 8, TANF = Math.tan(17.5 * Math.PI / 180);
+let W = 0, H = 0, VW = 0, VH = CAM * TANF * 2, prog, loc = {};
+
+const VS = `
+attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUV;
+uniform mat4 uM, uVP; uniform mediump float uMode; uniform mediump vec4 uP;
+varying vec3 vN, vW; varying vec2 vUV;
+vec3 petal(float u, float v){
+  float az=uP.x, layer=uP.y, bloom=uP.z, seed=uP.w;
+  float tilt=mix(0.02+0.10*layer, 0.08+1.22*layer*layer, bloom);
+  float len=0.34+0.60*layer;
+  float wide=mix(2.1,1.05,layer)*(0.22+0.78*smoothstep(0.0,0.55,v))*(1.0-0.45*pow(v,6.0));
+  float curl=(0.05+0.30*layer*layer)*bloom*pow(v,4.0);
+  float r=0.025+0.07*layer+len*(v*sin(tilt)+0.30*sin(3.14159*v*0.85)*(0.35+0.65*layer)+curl);
+  float y=len*(v*cos(tilt)-curl*0.9-0.20*u*u*v*v);
+  r+=0.035*sin(u*7.0+seed)*v*v*layer + 0.06*u*u*v*layer*bloom;
+  float a=az+u*wide;
+  return vec3(cos(a)*r, y+0.015*sin(u*11.0+seed*3.0)*v*v*v, sin(a)*r);
+}
+void main(){
+  vec3 p=aPos, n=aNor;
+  if(uMode>0.5 && uMode<1.5){
+    float u=aUV.x*2.0-1.0, v=aUV.y;
+    p=petal(u,v);
+    vec3 du=petal(u+0.02,v)-p, dv=petal(u,v+0.02)-p;
+    n=normalize(cross(du,dv));
+  }
+  vec4 w=uM*vec4(p,1.0);
+  vW=w.xyz; vN=mat3(uM[0].xyz,uM[1].xyz,uM[2].xyz)*n; vUV=aUV;
+  gl_Position=uVP*w;
+}`;
+const FS = `
+precision mediump float;
+varying vec3 vN, vW; varying vec2 vUV;
+uniform vec3 uColor, uColor2, uLight, uLightColor; uniform mediump float uMode; uniform float uGloss, uGlow, uAlpha; uniform mediump vec4 uP;
+float hash(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+void main(){
+  vec3 V=normalize(vec3(0.0,0.0,8.0)-vW), N=normalize(vN);
+  if(dot(N,V)<0.0) N=-N;
+  vec3 base=uColor;
+  float ao=1.0;
+  if(uMode>0.5 && uMode<1.5){
+    float u=vUV.x*2.0-1.0, v=vUV.y;
+    base=mix(uColor,uColor2,smoothstep(0.25,1.0,v)*(0.35+0.65*uP.y));
+    base*=0.93+0.07*sin(u*38.0+sin(v*9.0+uP.w))*v;
+    base+=vec3(0.16,0.07,0.09)*smoothstep(0.9,1.0,v)*uP.y;
+    ao=mix(0.28,1.0,smoothstep(0.0,0.85,v))*mix(0.62,1.0,uP.y);
+  }
+  if(uMode>1.5 && uMode<2.5){
+    float v=vUV.y, rib=pow(abs(sin(vUV.x*25.133)),0.25);
+    vec3 c=mix(vec3(1.0,0.93,0.62),uColor,smoothstep(0.0,0.75,v));
+    c*=0.80+0.20*rib; c*=0.94+0.12*hash(floor(vUV*vec2(90.0,60.0)));
+    c*=0.62+0.38*abs(dot(N,V));
+    gl_FragColor=vec4(c*uAlpha,uAlpha); return;
+  }
+  vec3 L=normalize(uLight), H=normalize(L+V);
+  float diff=max(dot(N,L)*0.65+0.35,0.0);
+  float fill=max(dot(N,normalize(vec3(-0.7,-0.2,0.6))),0.0);
+  float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+  float spec=pow(max(dot(N,H),0.0),mix(8.0,90.0,uGloss))*uGloss;
+  float spec2=pow(max(dot(N,normalize(normalize(vec3(-0.8,0.5,0.5))+V)),0.0),60.0)*uGloss;
+  vec3 col=base*(0.14+uLightColor*diff*diff*0.95+vec3(0.35,0.12,0.30)*fill*0.45)*ao;
+  col+=uLightColor*spec*0.9+vec3(1.0,0.55,0.75)*spec2*0.7;
+  col+=mix(vec3(1.0,0.35,0.55),base,0.5)*rim*0.55*ao;
+  if(uMode>2.5) col+=vec3(1.0,0.45,0.12)*uGlow*pow(smoothstep(0.35,1.0,vUV.y),2.0);
+  gl_FragColor=vec4(col*uAlpha,uAlpha);
+}`;
+
+if (gl) {
+  prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  for (const n of ['uM','uVP','uMode','uP','uColor','uColor2','uLight','uLightColor','uGloss','uGlow','uAlpha']) loc[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['aPos','aNor','aUV']) { loc[n] = gl.getAttribLocation(prog, n); gl.enableVertexAttribArray(loc[n]); }
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+}
+
+// сетка по параметрической функции f(u, v) -> [x, y, z]
+function mesh(f, nu, nv) {
+  if (!gl) return null;
+  const data = [], idx = [], e = .002;
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const u = i / nu, v = j / nv;
+    const cu = Math.min(Math.max(u, .006), .994), cv = Math.min(Math.max(v, .006), .994);
+    const a = f(cu, cv), b = f(cu + e, cv), c = f(cu, cv + e);
+    const du = b.map((x, k) => x - a[k]), dv = c.map((x, k) => x - a[k]);
+    let n = [du[1]*dv[2]-du[2]*dv[1], du[2]*dv[0]-du[0]*dv[2], du[0]*dv[1]-du[1]*dv[0]];
+    const l = Math.hypot(...n) || 1;
+    data.push(...f(u, v), n[0]/l, n[1]/l, n[2]/l, u, v);
+    if (i < nu && j < nv) {
+      const p = j * (nu + 1) + i;
+      idx.push(p, p+1, p+nu+1, p+1, p+nu+2, p+nu+1);
+    }
+  }
+  const vb = gl.createBuffer(), ib = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  return {vb, ib, n: idx.length};
+}
+function draw(m, model, o = {}) {
+  if (!gl) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
+  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 32, 0);
+  gl.vertexAttribPointer(loc.aNor, 3, gl.FLOAT, false, 32, 12);
+  gl.vertexAttribPointer(loc.aUV, 2, gl.FLOAT, false, 32, 24);
+  gl.uniformMatrix4fv(loc.uM, false, model);
+  gl.uniform1f(loc.uMode, o.mode || 0);
+  gl.uniform4fv(loc.uP, o.p || [0, 0, 0, 0]);
+  gl.uniform3fv(loc.uColor, o.color || [1, 0, .3]);
+  gl.uniform3fv(loc.uColor2, o.color2 || [1, .7, .8]);
+  gl.uniform1f(loc.uGloss, o.gloss === undefined ? .5 : o.gloss);
+  gl.uniform1f(loc.uGlow, o.glow || 0);
+  gl.uniform1f(loc.uAlpha, o.alpha === undefined ? 1 : o.alpha);
+  gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
+}
+function light(dir = [.5, .7, .8], color = [1, .94, .9]) {
+  if (!gl) return;
+  gl.uniform3fv(loc.uLight, dir); gl.uniform3fv(loc.uLightColor, color);
+}
+// мировые координаты -> пиксели
+function project(x, y, z = 0) {
+  const k = H / (2 * TANF * (CAM - z));
+  return [W / 2 + x * k, H / 2 - y * k, k];
+}
+const worldY = f => (.5 - f) * VH;   // доля высоты экрана -> y
+const fit = () => Math.min(1, VW / 2.9);
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = back.clientWidth; H = back.clientHeight; VW = VH * W / H;
+  for (const c of [back, front, glc]) { c.width = W * d; c.height = H * d; }
+  bg.setTransform(d, 0, 0, d, 0, 0); fx.setTransform(d, 0, 0, d, 0, 0);
+  if (!gl) return;
+  gl.viewport(0, 0, glc.width, glc.height);
+  const n = .1, f = 60, p = new Float32Array([1/(TANF*W/H),0,0,0, 0,1/TANF,0,0, 0,0,(f+n)/(n-f),-1, 0,0,2*f*n/(n-f),0]);
+  gl.uniformMatrix4fv(loc.uVP, false, mul(p, T(0, 0, -CAM)));
+}
+addEventListener('resize', resize);
+
+// ---------- 2D-эффекты ----------
+const sprites = {};
+function sprite(color) {
+  if (sprites[color]) return sprites[color];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, color + 'ff'); g.addColorStop(.35, color + '66'); g.addColorStop(1, color + '00');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return sprites[color] = c;
+}
+function glow(ctx, x, y, r, color, a = 1) {
+  if (r <= 0 || a <= 0) return;
+  ctx.globalAlpha = clamp(a);
+  ctx.drawImage(sprite(color), x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = 1;
+}
+function sky(top, mid, bottom) {
+  const g = bg.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, top); g.addColorStop(.55, mid); g.addColorStop(1, bottom);
+  bg.fillStyle = g; bg.fillRect(0, 0, W, H);
+}
+const bokeh = Array.from({length: 26}, () => ({x: Math.random(), y: Math.random(), r: rnd(8, 46), v: rnd(.004, .02), p: rnd(0, TAU)}));
+function drawBokeh(t, color = '#ff3d7f', power = 1) {
+  bg.globalCompositeOperation = 'lighter';
+  for (const b of bokeh) {
+    const y = ((b.y - t * b.v) % 1 + 1) % 1;
+    glow(bg, b.x * W + Math.sin(t * .3 + b.p) * 18, y * H, b.r, color, (.16 + .12 * Math.sin(t + b.p)) * power);
+  }
+  bg.globalCompositeOperation = 'source-over';
+}
+const starList = Array.from({length: 260}, () => ({x: Math.random(), y: Math.random(), s: Math.random() ** 3 * 2 + .5, p: rnd(0, TAU), v: rnd(.6, 3)}));
+function drawStars(t, height = 1) {
+  bg.fillStyle = '#fff';
+  for (const s of starList) {
+    bg.globalAlpha = .25 + .65 * Math.abs(Math.sin(t * s.v * .5 + s.p)) * (s.s / 2.5);
+    bg.fillRect(s.x * W, s.y * H * height, s.s, s.s);
+  }
+  bg.globalAlpha = 1;
+}
+// ---------- общие модели ----------
+const hx = a => Math.sin(a) ** 3;
+const hy = a => (13 * Math.cos(a) - 5 * Math.cos(2*a) - 2 * Math.cos(3*a) - Math.cos(4*a)) / 16;
+const heartMesh = mesh((u, v) => {
+  const a = u * TAU, ph = (v - .5) * Math.PI;
+  const c = Math.pow(Math.max(Math.cos(ph), 0), .75), s = Math.sin(ph);
+  const cy = -.08;
+  return [hx(a) * c, cy + (hy(a) - cy) * c, .5 * Math.sign(s) * Math.pow(Math.abs(s), .95)];
+}, 110, 40);
+const petalMesh = mesh((u, v) => [u, v, 0], 18, 16);
+const sphere = mesh((u, v) => {
+  const a = u * TAU, b = (v - .5) * Math.PI;
+  return [Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)];
+}, 24, 16);
+const tube = (path, radius, nu = 40, nv = 8) => mesh((u, v) => {
+  const p = path(u), q = path(u + .003);
+  const d = q.map((x, i) => x - p[i]), l = Math.hypot(...d) || 1, t = d.map(x => x / l);
+  let n = [-t[1], t[0], 0]; const nl = Math.hypot(...n);
+  n = nl < 1e-4 ? [1, 0, 0] : n.map(x => x / nl);
+  const b = [t[1]*n[2]-t[2]*n[1], t[2]*n[0]-t[0]*n[2], t[0]*n[1]-t[1]*n[0]];
+  const r = typeof radius === 'function' ? radius(u) : radius;
+  return p.map((x, i) => x + (n[i] * Math.cos(v * TAU) + b[i] * Math.sin(v * TAU)) * r);
+}, nu, nv);
+
+// ---------- главный экран: рубиновое сердце ----------
+const orbit = Array.from({length: 110}, () => ({a: rnd(0, TAU), r: rnd(1.05, 1.9), y: rnd(-1, 1), v: rnd(.15, .6), s: rnd(2, 7)}));
+function ruby(t, y, size, spin) {
+  const beat = 1 + .075 * Math.max(0, Math.sin(t * 3.6)) ** 10 + .045 * Math.max(0, Math.sin(t * 3.6 - .7)) ** 10;
+  const s = size * beat;
+  const [sx, sy, k] = project(0, y, 0);
+  bg.globalCompositeOperation = 'lighter';
+  glow(bg, sx, sy, s * k * 2.4, '#ff1259', .55 + (beat - 1) * 4);
+  bg.globalCompositeOperation = 'source-over';
+  light();
+  draw(heartMesh, M(T(0, y, 0), RY(spin), S(s)), {color: rgb('#d8063f'), gloss: 1});
+  fx.globalCompositeOperation = 'lighter';
+  for (const p of orbit) {
+    const a = p.a + t * p.v, z = Math.sin(a) * p.r * size;
+    if (z < 0 && Math.abs(Math.cos(a) * p.r) < .9) continue;
+    const [x, yy, kk] = project(Math.cos(a) * p.r * size, y + p.y * size + Math.sin(t + p.a) * .05, z);
+    glow(fx, x, yy, p.s * kk / 90, '#ffb3d0', .5 + .5 * Math.sin(t * 3 + p.a * 5));
+  }
+  const gx = sx - s * k * .42 + Math.sin(t * .7) * 8, gy = sy - s * k * .38;
+  glow(fx, gx, gy, 16 * (.6 + .4 * Math.sin(t * 2.3)), '#ffffff', .65);
+  fx.globalCompositeOperation = 'source-over';
+}
+const dotsHeart = Array.from({length: 1100}, (_, i) => {
+  const a = rnd(0, TAU), u = Math.acos(rnd(-1, 1)), r = Math.sin(u) * (i % 5 ? 1 : Math.random());
+  return {x: hx(a) * r, y: hy(a) * r, z: .44 * Math.cos(u), c: ['#ff3d7f', '#ff7aa8', '#ffc2d8'][i % 3]};
+});
+function sparkleHeart(t, cx, cy, size) {
+  const beat = 1 + .075 * Math.max(0, Math.sin(t * 4)) ** 8;
+  const a = Math.sin(t * .8) * .9, cos = Math.cos(a), sin = Math.sin(a), s = size * beat;
+  fx.globalCompositeOperation = 'lighter';
+  glow(fx, cx, cy, s * 1.8, '#ff1259', .3);
+  for (const p of dotsHeart) {
+    const x = p.x * cos + p.z * sin, z = p.z * cos - p.x * sin, k = 3 / (3 - z);
+    glow(fx, cx + x * k * s, cy - p.y * k * s, 3.6 * k, p.c, .65 + z * .6);
+  }
+  fx.globalCompositeOperation = 'source-over';
+}
+const menuScene = {
+  draw(t) {
+    sky('#3d0826', '#220516', '#0d020a'); drawStars(t, .8); drawBokeh(t);
+    const k = clamp(1 - scrollY / (H * .35));
+    if (k > 0) sparkleHeart(t, W / 2, H * .34, Math.min(W * .34, H * .15) * (.6 + .4 * k));
+  }
+};
+
+// ---------- 1. свеча и письмо ----------
+const LETTER = 'Моя Диана,\n\nв самый тёмный вечер мне достаточно вспомнить о тебе — и внутри загорается свет.\n\nТы мой огонёк, моё тепло и мой дом. Свеча однажды догорит, а моя любовь к тебе — нет.\n\nОт твоего любимого Маси ❤';
+const wax = mesh((u, v) => {
+  const a = u * TAU, drip = .02 * Math.sin(a * 3) + .012 * Math.sin(a * 7 + 2);
+  if (v > .86) {                       // верхняя чаша
+    const k = (v - .86) / .14, r = .42 * (1 - k);
+    return [Math.cos(a) * r, 1 + drip * (1 - k) * 2 - .13 * Math.sin(k * Math.PI / 2), Math.sin(a) * r];
+  }
+  const h = v / .86, r = .42 + .012 * Math.sin(a * 5 + h * 4) + .022 * smooth((h - .9) / .1);
+  return [Math.cos(a) * r, h * (1 + drip * 2 * smooth((h - .8) / .2)), Math.sin(a) * r];
+}, 72, 44);
+const drips = [.9, 2.3, 1.55, .25, 2.85].map((a, i) => ({a, len: [.55, .3, .42, .68, .24][i],
+  m: tube(u => [Math.cos(a) * (.428 + .012 * u), 1.01 - u * [.55, .3, .42, .68, .24][i], Math.sin(a) * (.428 + .012 * u)],
+    u => (.022 + .03 * smooth((u - .7) / .3)) * (u > .96 ? .55 : 1), 24, 10)}));
+const wick = tube(u => [u * u * .05, .86 + u * .22, 0], .014, 10, 6);
+const dish = mesh((u, v) => { const a = u * TAU, r = v * .82; return [Math.cos(a) * r, .1 * smooth((v - .7) / .3), Math.sin(a) * r]; }, 60, 12);
+let sparks = [];
+function flame(x, y, s, t) {
+  const sway = Math.sin(t * 2.1) * .05 + Math.sin(t * 5.3) * .025, h = s * (1 + .06 * Math.sin(t * 11) + .04 * Math.sin(t * 17));
+  fx.globalCompositeOperation = 'lighter';
+  glow(fx, x, y - h * .4, s * 3.4, '#ff7a18', .32 + .04 * Math.sin(t * 9));
+  glow(fx, x, y - h * .45, s * 1.3, '#ffae3c', .55);
+  const layer = (w, hh, colors) => {
+    const g = fx.createLinearGradient(x, y, x, y - hh);
+    colors.forEach(([p, c]) => g.addColorStop(p, c));
+    fx.fillStyle = g; fx.beginPath();
+    fx.moveTo(x, y);
+    fx.bezierCurveTo(x - w, y - hh * .05, x - w * .75 + sway * s, y - hh * .5, x + sway * s * 2.2, y - hh);
+    fx.bezierCurveTo(x + w * .75 + sway * s, y - hh * .5, x + w, y - hh * .05, x, y);
+    fx.fill();
+  };
+  fx.shadowColor = '#ff8a1f'; fx.shadowBlur = 24;
+  layer(s * .34, h * 1.3, [[0, '#2a48ff55'], [.2, '#ff7b10dd'], [.7, '#ffab28cc'], [1, '#ff5a0000']]);
+  fx.shadowBlur = 8;
+  layer(s * .2, h * .88, [[0, '#4a6bff33'], [.3, '#ffe27add'], [.75, '#fff6c8'], [1, '#ffd36000']]);
+  glow(fx, x, y - h * .3, s * .22, '#ffffff', .8);
+  glow(fx, x, y - h * .04, s * .2, '#3d6bff', .7);
+  fx.shadowBlur = 0;
+  fx.globalCompositeOperation = 'source-over';
+}
+let typed = 0;
+const candle = {
+  name: 'Свеча и письмо', lines: [], music: [392, 440, 523, 587, 659],
+  start() { typed = 0; sparks = []; $('letter').textContent = ''; $('letter').hidden = false; },
+  draw(t, dt) {
+    const lit = smooth((t - .4) / 2);
+    sky('#0b0306', '#1c070b', '#090203');
+    const sc = Math.min(fit(), .95), baseY = worldY(.83), hgt = 1.15 * sc, tip = baseY + 1.08 * hgt;
+    const [x, y, k] = project(0, tip, 0);
+    bg.globalCompositeOperation = 'lighter';
+    glow(bg, x, y, H * .55, '#ff8522', .34 * lit + .02 * Math.sin(t * 8));
+    glow(bg, x, project(0, baseY)[1] + 8, W * .55, '#ff7a20', .22 * lit);
+    bg.globalCompositeOperation = 'source-over';
+    drawBokeh(t, '#ff9a3c', .55 * lit);
+    light([.1, 1, .7], [1 * (.45 + .55 * lit), .68 * (.45 + .55 * lit), .4]);
+    const m = M(T(0, baseY, 0), RX(.2), S(sc, hgt, sc));
+    draw(dish, m, {color: rgb('#8a5a22'), gloss: .9});
+    draw(wax, m, {mode: 3, color: rgb('#e9cf9c'), gloss: .35, glow: lit * .85});
+    for (const d of drips) draw(d.m, m, {mode: 3, color: rgb('#f0d8a8'), gloss: .6, glow: lit * .5});
+    draw(wick, m, {color: rgb('#241008'), gloss: .1});
+    const wy = project(0, baseY + 1.04 * hgt, 0)[1];
+    if (lit > 0) flame(x + .05 * sc * k, wy, k * .3 * sc * lit, t);
+    if (t > 2 && Math.random() < dt * 5) sparks.push({x: x + rnd(-6, 6), y: wy - 30, v: rnd(18, 46), life: 0, p: rnd(0, TAU)});
+    fx.globalCompositeOperation = 'lighter';
+    sparks = sparks.filter(p => (p.life += dt) < 3);
+    for (const p of sparks) glow(fx, p.x + Math.sin(p.life * 3 + p.p) * 14, p.y - p.v * p.life, 3.5, '#ffcf70', 1 - p.life / 3);
+    fx.globalCompositeOperation = 'source-over';
+    const n = Math.min(LETTER.length, Math.max(0, Math.floor((t - 2.2) * 17)));
+    if (n !== typed) { typed = n; $('letter').textContent = LETTER.slice(0, n); }
+  }
+};
+
+// ---------- 2. розы ----------
+const roseDefs = [
+  // x, y, z, размер, цвет у центра, цвет края, задержка
+  [0, .62, .25, .62, '#8c0030', '#ff3f76', 0],
+  [-.72, .36, 0, .52, '#b3124f', '#ff8fb4', .5],
+  [.73, .40, -.05, .52, '#a3063a', '#ff6b93', .8],
+  [-.40, 1.14, -.3, .48, '#c2305e', '#ffc0d4', 1.2],
+  [.42, 1.17, -.35, .48, '#7a0028', '#e8285f', 1.5],
+  [-.36, -.08, .5, .46, '#c43a62', '#ffd2df', 1.9],
+  [.40, -.05, .45, .46, '#940738', '#ff4f82', 2.2]
+];
+const stems = roseDefs.map(([x, y, z]) => tube(u => [
+  x * u ** 1.6 + Math.sin(u * 3) * .03 * x, -1.5 + (y + 1.5) * u, z * u * u], .026, 24, 8));
+const leafMesh = mesh((u, v) => {
+  const s = u * 2 - 1, w = .27 * Math.sin(Math.PI * Math.pow(v, .75)) * (1 + .06 * Math.sin(v * 38));
+  return [s * w, v * .8, Math.abs(s) * w * .45 - .18 * v * v];
+}, 10, 24);
+const leaves = [[-.2, -.6, 1.05], [.2, -.5, -1.0], [-.34, .05, 1.35], [.35, .12, -1.3], [-.1, -.8, 1.9], [.12, -.85, -1.9], [-.55, .7, .7], [.56, .75, -.7]];
+const wrapBand = mesh((u, v) => { const a = u * TAU, r = .14 + .012 * Math.sin(v * Math.PI); return [Math.cos(a) * r, v * .2, Math.sin(a) * r]; }, 32, 4);
+const loop = side => tube(u => { const a = u * TAU; return [side * (1 - Math.cos(a)) * .19, Math.sin(a) * .11 + (1 - Math.cos(a)) * .03, Math.sin(a) * side * .03]; }, .032, 44, 8);
+const tail = side => tube(u => [side * (u * .26 + Math.sin(u * 5) * .025), -u * .46, u * .06], u => .032 - .012 * u, 24, 8);
+const bowMeshes = [loop(1), loop(-1), tail(1), tail(-1)];
+function rose(model, open, c1, c2, seed) {
+  const count = 34;
+  for (let i = 0; i < count; i++) {
+    const layer = i / (count - 1);
+    draw(petalMesh, model, {mode: 1, p: [i * 2.39996 + seed, layer, open, seed + i], color: c1, color2: c2, gloss: .16});
+  }
+  draw(leafMesh, M(model, T(0, -.02, 0), RY(seed), RX(1.75), S(.55)), {color: rgb('#24643a'), gloss: .25});
+  draw(leafMesh, M(model, T(0, -.02, 0), RY(seed + 2.2), RX(1.85), S(.5)), {color: rgb('#1d5531'), gloss: .25});
+}
+let fall = [], dragA = 0;
+const roses = {
+  name: 'Розы для Малышки', music: [330, 392, 440, 494, 587],
+  lines: ['Эти розы не завянут никогда', 'как и моя любовь к тебе', 'Ты нежнее каждого лепестка', '— от твоего любимого Маси'],
+  start() { dragA = 0; fall = Array.from({length: 20}, (_, i) => ({x: rnd(-1, 1), y: rnd(0, 1), z: rnd(-1, 1), v: rnd(.06, .14), p: rnd(0, TAU), i})); },
+  drag(dx) { dragA += dx * .008; },
+  draw(t) {
+    sky('#2a0619', '#3f0a27', '#0c0209'); drawBokeh(t, '#ff4f8b', 1.1);
+    const sc = fit() * 1.02, yaw = Math.sin(t * .35) * .4 + dragA;
+    const root = M(T(0, worldY(.43), 0), RX(.12), S(sc), RY(yaw), T(0, -.36, 0));
+    const [x, y, k] = project(0, worldY(.40), 0);
+    bg.globalCompositeOperation = 'lighter'; glow(bg, x, y, k * 2.3, '#ff2e6c', .32); bg.globalCompositeOperation = 'source-over';
+    light([.35, .85, .75]);
+    roseDefs.forEach(([rx, ry, rz, size, c1, c2, delay], i) => {
+      const grow = smooth((t - delay * .5) / 1.8), open = smooth((t - 1.2 - delay) / 3.6);
+      draw(stems[i], root, {color: rgb('#1f5c33'), gloss: .3});
+      const m = M(root, T(rx, ry, rz), RZ(-rx * .38), RX(.62 + rz * .2 - (ry - .5) * .3), S(size * (.25 + .75 * grow)));
+      rose(m, open, rgb(c1), rgb(c2), i * 1.7);
+    });
+    for (const [lx, ly, rz] of leaves) draw(leafMesh, M(root, T(lx * .5, ly, 0), RZ(rz), RY(lx), S(.92)), {color: rgb('#236b39'), gloss: .35});
+    const gold = {color: rgb('#f2b84b'), gloss: 1};
+    const tie = M(root, T(0, -1.22, .08));
+    draw(wrapBand, M(tie, T(0, -.1, -.08)), gold);
+    bowMeshes.forEach(b => draw(b, M(tie, T(0, 0, .1)), gold));
+    draw(sphere, M(tie, T(0, 0, .1), S(.06)), gold);
+    for (const p of fall) {
+      const yy = VH * .65 - ((p.y + t * p.v) % 1) * VH * 1.3;
+      const m = M(T(p.x * VW * .5 + Math.sin(t * .8 + p.p) * .2, yy, p.z), RY(t * .7 + p.p), RX(t + p.p), RZ(p.p), S(.17), T(0, -.45, -.5));
+      draw(petalMesh, m, {mode: 1, p: [Math.PI / 2, .85, .7, p.i], color: rgb('#c01550'), color2: rgb('#ff9ab9'), gloss: .25, alpha: smooth((t - 3) / 2)});
+    }
+    fx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 28; i++) {
+      const a = i * 2.4 + t * .22, [sx, sy] = project(Math.cos(a) * 1.25 * sc * (1 + .2 * Math.sin(i)), worldY(.43) + Math.sin(i * 7.3 + t * .4) * 1.2 * sc, Math.sin(a));
+      glow(fx, sx, sy, 2 + 3 * Math.max(0, Math.sin(t * 2 + i * 3)), '#ffe3ee', Math.max(0, Math.sin(t * 2 + i * 3)));
+    }
+    fx.globalCompositeOperation = 'source-over';
+  }
+};
+
+// ---------- 3. коробочка ----------
+const rounded = (sx, sy, sz, e = .16) => mesh((u, v) => {      // скруглённый параллелепипед
+  const a = u * TAU, b = (v - .5) * Math.PI, pw = (c, p) => Math.sign(c) * Math.pow(Math.abs(c), p);
+  return [sx * pw(Math.cos(b), e) * pw(Math.cos(a), e), sy * pw(Math.sin(b), e), sz * pw(Math.cos(b), e) * pw(Math.sin(a), e)];
+}, 80, 48);
+const boxBody = rounded(.8, .6, .8, .1), boxLid = rounded(.87, .17, .87, .14);
+const bandA = rounded(.14, .61, .815, .08), bandB = rounded(.815, .61, .14, .08);
+const lidA = rounded(.14, .185, .885, .1), lidB = rounded(.885, .185, .14, .1);
+let openAt = null, flying = [], confetti = [];
+function openGift(t) {
+  if (openAt !== null || t < .5) return;
+  openAt = t;
+  flying = Array.from({length: 46}, () => ({vx: rnd(-.75, .75), vy: rnd(1.3, 3.4), vz: rnd(-.6, .8), s: rnd(.06, .17), d: rnd(0, 1.1), spin: rnd(-3, 3),
+    c: rgb(['#e3073f', '#ff4f8b', '#ff9ab9', '#f5b83d'][rnd(0, 4) | 0])}));
+  confetti = Array.from({length: 170}, () => ({vx: rnd(-1.6, 1.6), vy: rnd(1, 4.6), vz: rnd(-1, 1), p: rnd(0, TAU),
+    c: ['#ffd86b', '#ff5c95', '#fff', '#8fd8ff', '#c99bff'][rnd(0, 5) | 0]}));
+  say(['Внутри — всё моё сердце', 'Оно давно уже твоё', 'Люблю тебя, Малышка', '— твой Мася'], 2);
+  chord();
+}
+const gift = {
+  name: 'Коробочка с сердцем', music: [392, 494, 587, 659, 784], lines: [],
+  start() { openAt = null; flying = []; confetti = []; say(['Нажми на коробочку'], 0); },
+  tap(x, y, t) { openGift(t); },
+  draw(t) {
+    sky('#1d0a2e', '#3a0b2e', '#0d0209'); drawStars(t, .5); drawBokeh(t, '#c74bff', .8);
+    const sc = fit() * .95, baseY = worldY(.64);
+    const k = openAt === null ? 0 : t - openAt, lift = smooth(k / 1.1);
+    const drop = smooth(t / .9), shake = openAt === null ? Math.sin(t * 17) * Math.max(0, Math.sin(t * 2.2)) ** 4 * .07 : 0;
+    const root = M(T(0, baseY + (1 - drop) * 3, 0), RX(.38), S(sc), RY(.62 + Math.sin(t * .4) * .16), RZ(shake));
+    const [fxx, fyy, kk] = project(0, baseY, 0);
+    bg.globalCompositeOperation = 'lighter';
+    glow(bg, fxx, fyy, kk * 2.1, '#ff2e7a', .3 + .3 * lift);
+    if (openAt !== null) for (let i = 0; i < 14; i++) {        // лучи из коробки
+      const a = -Math.PI / 2 + (i - 6.5) * .17 + Math.sin(t * .5 + i) * .05, len = H * .55 * lift;
+      const g = bg.createLinearGradient(fxx, fyy - kk * .4, fxx + Math.cos(a) * len, fyy + Math.sin(a) * len);
+      g.addColorStop(0, 'rgba(255,214,140,.22)'); g.addColorStop(1, 'rgba(255,120,180,0)');
+      bg.fillStyle = g; bg.beginPath(); bg.moveTo(fxx, fyy - kk * .4);
+      bg.lineTo(fxx + Math.cos(a - .045) * len, fyy + Math.sin(a - .045) * len);
+      bg.lineTo(fxx + Math.cos(a + .045) * len, fyy + Math.sin(a + .045) * len); bg.fill();
+    }
+    bg.globalCompositeOperation = 'source-over';
+    light([.45, .8, .65]);
+    const paper = {color: rgb('#a50c3e'), gloss: .55}, satin = {color: rgb('#f0b64a'), gloss: 1};
+    draw(boxBody, root, paper); draw(bandA, root, satin); draw(bandB, root, satin);
+    const lid = M(root, T(-lift * 1.5, .66 + lift * 1.1 - smooth((k - 1.2) / 2) * 3.4, -lift * .9), RZ(lift * 1.15), RX(-lift * .6));
+    const fade = 1 - smooth((k - 1.6) / 1.2);
+    if (fade > 0) {
+      draw(boxLid, lid, {color: rgb('#c0134c'), gloss: .65, alpha: fade});
+      draw(lidA, lid, {...satin, alpha: fade}); draw(lidB, lid, {...satin, alpha: fade});
+      const knot = M(lid, T(0, .24, 0), S(1.7));
+      bowMeshes.forEach((b, i) => draw(b, i < 2 ? knot : M(knot, T(0, .02, 0), RX(-1.45)), {...satin, alpha: fade}));
+      draw(sphere, M(knot, S(.07)), {...satin, alpha: fade});
+    }
+    if (openAt === null) return;
+    const rise = smooth((k - .6) / 2);
+    ruby(t, baseY + rise * 1.35 * sc, .56 * sc * rise, Math.sin(k * 1.2) * .5 + (1 - rise) * 6);
+    for (const p of flying) {
+      const a = k - p.d;
+      if (a < 0 || a > 5) continue;
+      const m = M(T(p.vx * a * .55 * sc, baseY + (p.vy * a - .62 * a * a) * sc, p.vz * a * .5), RY(p.spin * a), RZ(p.spin * .2), S(p.s * sc * smooth(a * 3)));
+      light([.45, .8, .65]);
+      draw(heartMesh, m, {color: p.c, gloss: 1});
+    }
+    for (const p of confetti) {
+      const slow = (1 - Math.exp(-k * 1.4)) / 1.4;
+      const [x, y, s] = project(p.vx * slow * sc * 1.1, baseY + (p.vy * slow * 1.25 - Math.max(0, k - .7) * .32) * sc, p.vz * slow);
+      fx.save(); fx.translate(x + Math.sin(k * 3 + p.p) * 6, y); fx.rotate(k * 3 + p.p);
+      fx.globalAlpha = clamp((7 - k) / 2); fx.fillStyle = p.c;
+      fx.fillRect(-s * .025, -s * .012, s * .05, s * .024 * Math.abs(Math.sin(k * 6 + p.p)) + 1);
+      fx.restore();
+    }
+  }
+};
+
+// ---------- 4. фонарики ----------
+const lantern = mesh((u, v) => {
+  const a = u * TAU, r = .26 + .17 * Math.sin(Math.PI * Math.min(v * .82 + .06, 1)) - .03 * v;
+  const top = v > .93 ? 1 - smooth((v - .93) / .07) * .8 : 1;
+  return [Math.cos(a) * r * top, v * .95 - .47 + (v > .93 ? (1 - top) * .06 : 0), Math.sin(a) * r * top];
+}, 40, 24);
+const rim = tube(u => [Math.cos(u * TAU) * .29, -.47, Math.sin(u * TAU) * .29], .016, 40, 6);
+let lamps = [];
+const newLamp = (x, y, z) => ({x, y, z, s: rnd(.3, .52), v: rnd(.09, .2), p: rnd(0, TAU)});
+const lanterns = {
+  name: 'Огоньки желаний', music: [349, 440, 523, 587, 698],
+  lines: ['Диана, я загадал желание', 'чтобы ты всегда улыбалась', 'чтобы тебе было тепло и спокойно', 'и чтобы мы всегда были вместе', '— твой любимый Мася'],
+  start() { lamps = Array.from({length: 38}, (_, i) => newLamp(rnd(-.75, .75), rnd(-2.6, 2.4), i < 4 ? rnd(.3, 1.3) : -rnd(0, 9))); },
+  tap(x, y) {
+    const z = .4, k = H / (2 * TANF * (CAM - z));
+    lamps.push(newLamp((x - W / 2) / k / (VW / 2 * (CAM - z) / CAM), (H / 2 - y) / k, z));
+    if (lamps.length > 60) lamps.shift();
+    pluck(rnd(600, 900), .05);
+  },
+  draw(t, dt) {
+    const water = H * .76;
+    sky('#050a24', '#1c1545', '#05081a'); drawStars(t, .66);
+    const mx = W * .78, my = H * .17;
+    bg.globalCompositeOperation = 'lighter'; glow(bg, mx, my, 110, '#9fb4ff', .45); bg.globalCompositeOperation = 'source-over';
+    bg.fillStyle = '#f4f1e4'; bg.beginPath(); bg.arc(mx, my, 27, 0, TAU); bg.fill();
+    bg.fillStyle = '#c9c6bd66';
+    for (const [dx, dy, r] of [[-8, -6, 7], [9, 5, 5], [-3, 11, 4], [11, -11, 3]]) { bg.beginPath(); bg.arc(mx + dx, my + dy, r, 0, TAU); bg.fill(); }
+    bg.fillStyle = '#0b0c24';                                     // горы
+    bg.beginPath(); bg.moveTo(0, water);
+    for (let x = 0; x <= W + 8; x += 8) bg.lineTo(x, water - 34 - 26 * Math.sin(x * .013) - 12 * Math.sin(x * .041 + 2));
+    bg.lineTo(W, water); bg.fill();
+    const g = bg.createLinearGradient(0, water, 0, H);
+    g.addColorStop(0, '#111a44'); g.addColorStop(1, '#03040d');
+    bg.fillStyle = g; bg.fillRect(0, water, W, H - water);
+    const list = lamps.map(l => {
+      l.y += l.v * dt;
+      if (l.y > VH * 1.1) { l.y = -VH * .55; }
+      const depth = (CAM - l.z) / CAM;
+      return {l, x: l.x * VW / 2 * depth + Math.sin(t * .6 + l.p) * .09, y: l.y};
+    }).sort((a, b) => a.l.z - b.l.z);
+    bg.globalCompositeOperation = 'lighter';
+    for (const {l, x, y} of list) {
+      const [sx, sy, k] = project(x, y, l.z), far = clamp(1 + l.z / 13);
+      glow(bg, sx, sy, k * l.s * 1.6, '#ff8a2a', .46 * far);
+      if (sy < water) {                                          // отражение
+        const ry = water + (water - sy) * .36;
+        for (let i = 0; i < 4; i++) {
+          bg.globalAlpha = .2 * far * (1 - i / 5); bg.fillStyle = '#ffac4d';
+          const w = k * l.s * (.55 - i * .08);
+          bg.fillRect(sx - w / 2 + Math.sin(t * 2.4 + i * 2 + l.p) * 5, ry + i * 6, w, 1.8);
+        }
+        bg.globalAlpha = 1;
+      }
+    }
+    for (let i = 0; i < 42; i++) {                                // лунная дорожка
+      const y = water + 6 + i * (H - water) / 44, w = 10 + i * 1.4;
+      bg.globalAlpha = .09 + .09 * Math.sin(t * 2 + i * 1.7); bg.fillStyle = '#cfd8ff';
+      bg.fillRect(mx - w / 2 + Math.sin(t + i) * 7, y, w * Math.abs(Math.sin(i * 2.3 + t * .7)), 1.5);
+    }
+    bg.globalAlpha = 1; bg.globalCompositeOperation = 'source-over';
+    for (const {l, x, y} of list) {
+      const m = M(T(x, y, l.z), RZ(Math.sin(t * .8 + l.p) * .09), RX(-.12), S(l.s));
+      const far = clamp(1 + l.z / 16);
+      draw(lantern, m, {mode: 2, color: rgb('#e8431f'), alpha: far});
+      draw(rim, m, {color: rgb('#8a3a12'), gloss: .4, alpha: far});
+    }
+    fx.globalCompositeOperation = 'lighter';
+    for (const {l, x, y} of list) {
+      const [sx, sy, k] = project(x, y - l.s * .42, l.z);
+      glow(fx, sx, sy, k * l.s * (.3 + .03 * Math.sin(t * 9 + l.p)), '#fff0b8', .8 * clamp(1 + l.z / 13));
+    }
+    fx.globalCompositeOperation = 'source-over';
+  }
+};
+
+// ---------- 5. созвездие ----------
+const nodes = Array.from({length: 30}, (_, i) => { const a = i / 30 * TAU; return [hx(a), hy(a)]; });
+const dust = Array.from({length: 520}, () => {
+  const a = rnd(0, TAU), j = rnd(-.13, .13);
+  return {x: hx(a) * (1 + j) + rnd(-.03, .03), y: hy(a) * (1 + j) + rnd(-.03, .03), p: rnd(0, TAU), s: rnd(.6, 2.6)};
+});
+let meteor = null;
+const stars = {
+  name: 'Наше созвездие', music: [294, 370, 440, 554, 659],
+  lines: ['Из всех звёзд на свете', 'моя самая яркая — это ты', 'Я всегда найду дорогу к тебе', '— твой Мася'],
+  start() { meteor = null; },
+  draw(t, dt) {
+    sky('#02030f', '#130b30', '#070311'); drawStars(t, 1);
+    bg.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, c] of [[.2, .25, .75, '#4a2bbf'], [.85, .5, .7, '#b01f73'], [.35, .75, .65, '#1c55a8']])
+      glow(bg, x * W + Math.sin(t * .1 + y * 9) * 20, y * H, r * W, c, .28);
+    bg.globalCompositeOperation = 'source-over';
+    if (!meteor && Math.random() < dt * .5) meteor = {x: rnd(.3, 1) * W, y: rnd(0, .3) * H, a: 0};
+    fx.globalCompositeOperation = 'lighter';
+    if (meteor) {
+      meteor.a += dt;
+      const x = meteor.x - meteor.a * 420, y = meteor.y + meteor.a * 230;
+      const g = fx.createLinearGradient(x, y, x + 100, y - 55);
+      g.addColorStop(0, '#fff'); g.addColorStop(1, '#8fb4ff00');
+      fx.strokeStyle = g; fx.lineWidth = 2; fx.beginPath(); fx.moveTo(x, y); fx.lineTo(x + 100, y - 55); fx.stroke();
+      glow(fx, x, y, 9, '#ffffff');
+      if (meteor.a > 1.4) meteor = null;
+    }
+    const s = Math.min(W * .41, H * .23), cx = W / 2, cy = H * .43;
+    const turn = Math.sin(t * .4) * .22;
+    const at = (x, y) => [cx + x * s * Math.cos(turn) * (1 + x * Math.sin(turn) * .15), cy - y * s * (1 + x * Math.sin(turn) * .15)];
+    const full = smooth((t - 8) / 2.5);
+    for (const d of dust) {
+      const [x, y] = at(d.x, d.y);
+      glow(fx, x, y, d.s * 2.4, '#ffb3d9', full * (.35 + .35 * Math.sin(t * 2 + d.p)));
+    }
+    const drawn = clamp((t - 1) / 7) * nodes.length;
+    fx.lineCap = 'round';
+    for (const [w, c] of [[6, '#ff5cae40'], [1.5, '#ffe3f1']]) {
+      fx.lineWidth = w; fx.strokeStyle = c; fx.beginPath(); fx.moveTo(...at(...nodes[0]));
+      for (let i = 1; i <= drawn; i++) fx.lineTo(...at(...nodes[i % nodes.length]));
+      if (drawn < nodes.length) {
+        const i = Math.floor(drawn), f = drawn - i, a = nodes[i], b = nodes[(i + 1) % nodes.length];
+        fx.lineTo(...at(mix(a[0], b[0], f), mix(a[1], b[1], f)));
+      }
+      fx.stroke();
+    }
+    nodes.forEach((n, i) => {
+      const [x, y] = at(...n), on = i <= drawn ? 1 : .35, tw = .75 + .25 * Math.sin(t * 3 + i * 1.9);
+      glow(fx, x, y, 13 * tw, '#ff9fd0', on);
+      glow(fx, x, y, 4.5, '#ffffff', on);
+      if (i % 5 === 0 && on === 1) { fx.fillStyle = `rgba(255,255,255,${.5 * tw})`; fx.fillRect(x - 13 * tw, y - .5, 26 * tw, 1); fx.fillRect(x - .5, y - 13 * tw, 1, 26 * tw); }
+    });
+    const a = smooth((t - 8.5) / 2);
+    glow(fx, cx, cy, s, '#ff3d8f', a * .35);
+    fx.globalCompositeOperation = 'source-over';
+    fx.globalAlpha = a; fx.fillStyle = '#fff'; fx.textAlign = 'center';
+    fx.shadowColor = '#ff4fa3'; fx.shadowBlur = 18;
+    fx.font = "400 " + Math.round(s * .27) + "px 'Marck Script',cursive";
+    fx.fillText('Мася + Диана', cx, cy + 6);
+    fx.shadowBlur = 0; fx.globalAlpha = 1;
+  }
+};
+
+// ---------- 6. моё сердце ----------
+const RING = 'Диана, я люблю тебя  ♥  моя Малышка  ♥  самая родная  ♥  ';
+function ring(t, y, radius, alpha) {
+  const chars = [...RING], tilt = .28;
+  fx.textAlign = 'center'; fx.textBaseline = 'middle';
+  chars.forEach((ch, i) => {
+    const a = i / chars.length * TAU - t * .45, z = Math.cos(a) * radius, x = Math.sin(a) * radius;
+    const front = Math.cos(a);
+    if (front < 0 && Math.abs(x) < radius * .72) return;          // спрятано за сердцем
+    const [sx, sy, k] = project(x, y - z * tilt, z);
+    fx.save(); fx.translate(sx, sy); fx.scale(Math.max(.15, Math.abs(front)), 1);
+    fx.globalAlpha = alpha * (front > 0 ? 1 : .35); fx.fillStyle = '#ffe3ee';
+    fx.shadowColor = '#ff2f78'; fx.shadowBlur = 10;
+    fx.font = "700 " + Math.round(k * radius * .13) + "px Nunito,system-ui";
+    fx.fillText(ch, 0, 0); fx.restore();
+  });
+  fx.textBaseline = 'alphabetic';
+}
+let spinA = 0;
+const heart = {
+  name: 'Моё сердце для тебя', music: [262, 330, 392, 494, 523],
+  lines: ['Диана, в нём только ты', 'Каждый его удар — «люблю»', 'Береги его, оно твоё', '— от твоего любимого Маси'],
+  start() { spinA = 0; },
+  drag(dx) { spinA += dx * .012; },
+  draw(t) {
+    sky('#17020e', '#3b0520', '#0a0107'); drawStars(t, 1); drawBokeh(t, '#ff1f5f', 1.3);
+    const y = worldY(.42), grow = smooth(t / 2), size = .88 * fit() * grow;
+    ruby(t, y, size, Math.sin(t * .6) * .7 + spinA + (1 - grow) * 5);
+    ring(t, y - .05, 1.34 * fit(), smooth((t - 1.5) / 2));
+  }
+};
+const SCENES = {candle, roses, gift, lanterns, stars, heart};
+
+// ---------- музыка (синтезируется на лету) ----------
+let audio = null, muted = false, timer = 0, step = 0;
+function pluck(freq, vol = .07, delay = 0) {
+  if (!audio || muted) return;
+  const at = audio.currentTime + delay;
+  for (const [mult, v] of [[1, vol], [2, vol * .25], [3, vol * .08]]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freq * mult; o.type = 'sine';
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, at + 2.4);
+    o.connect(g); g.connect(audio.destination); o.start(at); o.stop(at + 2.5);
+  }
+}
+const chord = () => [523, 659, 784, 1047, 1319].forEach((f, i) => pluck(f, .08, i * .09));
+function music(notes) {
+  clearInterval(timer); step = 0;
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { return; }
+  const order = [0, 2, 4, 3, 1, 2, 3, 0];
+  timer = setInterval(() => {
+    const n = notes[order[step % 8]];
+    pluck(n, .06);
+    if (step % 4 === 0) pluck(n / 2, .05, .05);
+    step++;
+  }, 620);
+}
+
+// ---------- управление ----------
+function say(lines, delay = 1) {
+  $('words').replaceChildren(...lines.map((line, i) => {
+    const p = document.createElement('p');
+    p.textContent = line;
+    p.style.animationDelay = delay * .5 + i * 1.1 + 's';
+    return p;
+  }));
+}
+let scene = menuScene, t = 0, last = 0, lastX = null;
+function frame(ms) {
+  const dt = Math.min((ms - last) / 1000 || 0, .05);
+  last = ms; t += dt * (scene === menuScene ? 1 : 1.6);
+  fx.clearRect(0, 0, W, H);
+  if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
+  scene.draw(t, dt);
+  requestAnimationFrame(frame);
+}
+function show(next) {
+  scene = next; t = 0;
+  const open = next !== menuScene;
+  $('player').hidden = !open;
+  $('menu').style.visibility = open ? 'hidden' : '';
+  $('letter').hidden = true; $('words').replaceChildren();
+  clearInterval(timer);
+  if (!open) return;
+  $('name').textContent = next.name;
+  say(next.lines);
+  if (next.start) next.start();
+  music(next.music);
+}
+document.querySelectorAll('.card').forEach(c => c.onclick = () => show(SCENES[c.dataset.scene]));
+$('close').onclick = () => show(menuScene);
+$('sound').onclick = () => { muted = !muted; $('sound').textContent = muted ? '🔇' : '🔊'; };
+$('player').onpointerdown = e => {
+  if (e.target.closest('button')) return;
+  lastX = e.clientX;
+  if (scene.tap) scene.tap(e.clientX, e.clientY, t);
+};
+$('player').onpointermove = e => {
+  if (lastX === null || !scene.drag) return;
+  scene.drag(e.clientX - lastX); lastX = e.clientX;
+};
+addEventListener('pointerup', () => lastX = null);
+document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+addEventListener('load', () => {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); }
+});
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
